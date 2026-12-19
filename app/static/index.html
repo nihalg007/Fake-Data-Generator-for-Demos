@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fake Data Generator for Demos · Synthetic Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Fake Data Generator <span class="brand-pill">for Demos</span></h1>
+          <p class="brand-subtitle">Deterministic · Relational · Zero-PII Synthetic Studio</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="pii-badge" title="All generated email addresses use RFC 2606 .example/.test domains and synthetic phone pools.">
+          <span class="dot"></span> Zero-PII Safe Mode
+        </span>
+        <button id="btnResetDb" class="btn btn-warning" title="Wipe demo changes and re-seed the exact initial deterministic state">
+          ↻ Reset Demo DB
+        </button>
+        <button id="btnTheme" class="btn btn-ghost btn-icon" title="Toggle dark/light theme" aria-label="Toggle theme">
+          <span id="themeIcon">☀</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Left Sidebar Controls -->
+      <aside class="sidebar">
+        <section class="panel-card">
+          <div class="panel-label">Preset Blueprint</div>
+          <select id="presetSelect" class="input">
+            <option value="ecommerce">E-Commerce Storefront (en_IN)</option>
+            <option value="saas">B2B SaaS Growth (en_US)</option>
+            <option value="fintech">FinTech Payments &amp; Risk (en_GB)</option>
+          </select>
+        </section>
+
+        <section class="panel-card">
+          <div class="panel-label">Global Configuration</div>
+
+          <label class="field">
+            <span>Dataset Name</span>
+            <input id="datasetName" type="text" class="input" value="E-Commerce Storefront Demo" />
+          </label>
+
+          <label class="field">
+            <span>Localization</span>
+            <select id="localeSelect" class="input"></select>
+          </label>
+
+          <label class="field">
+            <span>Random Seed <small class="muted">(deterministic)</small></span>
+            <div class="input-group">
+              <input id="seedInput" type="number" class="input mono" min="0" max="2147483647" value="42" />
+              <button id="btnRandomSeed" class="btn btn-ghost btn-sm" title="Pick a random seed">🎲</button>
+            </div>
+          </label>
+
+          <label class="toggle-row">
+            <input id="safeEmailsToggle" type="checkbox" checked />
+            <span>Safe RFC 2606 emails (<code>.example</code>)</span>
+          </label>
+        </section>
+
+        <section class="panel-card">
+          <div class="panel-label-row">
+            <span class="panel-label">Tables</span>
+            <button id="btnAddTable" class="btn btn-ghost btn-xs">+ Table</button>
+          </div>
+          <div id="tableList" class="table-list"></div>
+        </section>
+
+        <section class="panel-card action-stack">
+          <button id="btnGenerate" class="btn btn-primary btn-block">
+            ▶ Generate Preview
+          </button>
+          <button id="btnSeedDb" class="btn btn-secondary btn-block">
+            ⚡ Seed Built-in DB &amp; Mock API
+          </button>
+          <button id="btnBenchmark" class="btn btn-ghost btn-block btn-sm" title="Temporarily test 100,000-row generation throughput">
+            🚀 Test 100k Rows Benchmark
+          </button>
+        </section>
+
+        <section class="panel-card db-mini-status">
+          <div class="panel-label">Built-in Demo DB</div>
+          <div id="dbStatusMini" class="muted small">Checking status...</div>
+        </section>
+      </aside>
+
+      <!-- Main Tabbed Content -->
+      <main class="main-content">
+        <nav class="tabs" role="tablist">
+          <button class="tab active" data-tab="preview">Preview &amp; Analytics</button>
+          <button class="tab" data-tab="schema">Schema Builder</button>
+          <button class="tab" data-tab="er">ER Diagram</button>
+          <button class="tab" data-tab="api">Live Mock API</button>
+          <button class="tab" data-tab="export">Export &amp; DB Seeding</button>
+        </nav>
+
+        <!-- TAB 1: Preview & Analytics -->
+        <section id="tab-preview" class="tab-panel active">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Total Generated Rows</div>
+              <div id="kpiTotalRows" class="kpi-value mono">—</div>
+              <div id="kpiTableSummary" class="kpi-sub">Run Generate Preview</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Engine Throughput</div>
+              <div id="kpiSpeed" class="kpi-value mono">—</div>
+              <div id="kpiElapsed" class="kpi-sub">In-memory deterministic PRNG</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Active Seed</div>
+              <div id="kpiSeed" class="kpi-value mono">42</div>
+              <div class="kpi-sub">100% reproducible output</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Locale &amp; Safety</div>
+              <div id="kpiLocale" class="kpi-value">en_IN</div>
+              <div id="kpiSafety" class="kpi-sub">RFC 2606 Zero-PII active</div>
+            </div>
+          </div>
+
+          <div class="analytics-grid">
+            <div class="card">
+              <div class="card-header">
+                <h3>Growth Trend Visualization</h3>
+                <span id="trendMeta" class="badge">Auto-detected</span>
+              </div>
+              <div id="trendChart" class="chart-container">
+                <div class="empty-state">Click <strong>Generate Preview</strong> to view trend curves.</div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>Statistical Distributions</h3>
+                <span class="badge">Weighted Choices</span>
+              </div>
+              <div id="distributionList" class="distribution-list">
+                <div class="empty-state">Weighted categorical ratios appear here.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header wrap">
+              <div class="table-pills" id="previewTablePills"></div>
+              <div class="preview-controls">
+                <input id="previewSearch" type="search" class="input input-sm" placeholder="Filter preview rows..." />
+                <select id="previewLimit" class="input input-sm">
+                  <option value="25">25 rows</option>
+                  <option value="50" selected>50 rows</option>
+                  <option value="100">100 rows</option>
+                  <option value="250">250 rows</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table id="previewTable" class="data-table">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div id="previewFooter" class="table-footer muted small"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: Schema Builder -->
+        <section id="tab-schema" class="tab-panel">
+          <div class="card">
+            <div class="card-header wrap">
+              <div>
+                <h3 id="editorTableTitle">Table Configuration</h3>
+                <p id="editorTableDesc" class="muted small">Define columns, data types, constraints, weighted distributions, foreign keys, and correlations.</p>
+              </div>
+              <div class="row-actions">
+                <label class="inline-field">
+                  <span>Name</span>
+                  <input id="editTableName" type="text" class="input input-sm mono" />
+                </label>
+                <label class="inline-field">
+                  <span>Rows</span>
+                  <input id="editTableRows" type="number" class="input input-sm mono" min="1" max="250000" />
+                </label>
+                <button id="btnAddColumn" class="btn btn-primary btn-sm">+ Column</button>
+                <button id="btnDeleteTable" class="btn btn-danger btn-sm">Delete Table</button>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table class="schema-table">
+                <thead>
+                  <tr>
+                    <th>Column Name</th>
+                    <th>Data Type</th>
+                    <th>Flags</th>
+                    <th>NULL %</th>
+                    <th>Constraints / Rules</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="schemaColumnsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Controlled Edge-Case Injector</h3>
+                <p class="muted small">Append intentional stress-test rows (NULLs, min/max boundaries, unicode, long payloads, zero/negatives) for resilient UI demos.</p>
+              </div>
+              <label class="toggle-row">
+                <input id="edgeToggle" type="checkbox" />
+                <span>Enable</span>
+              </label>
+            </div>
+            <div class="edge-controls">
+              <label class="inline-field">
+                <span>Count</span>
+                <input id="edgeCount" type="number" class="input input-sm mono" min="0" max="100" value="3" />
+              </label>
+              <label class="toggle-chip"><input id="edgeNulls" type="checkbox" checked /> NULL rows</label>
+              <label class="toggle-chip"><input id="edgeBounds" type="checkbox" checked /> Min/Max bounds</label>
+              <label class="toggle-chip"><input id="edgeUnicode" type="checkbox" checked /> Unicode text</label>
+              <label class="toggle-chip"><input id="edgeLong" type="checkbox" /> Long strings</label>
+              <label class="toggle-chip"><input id="edgeZeroNeg" type="checkbox" /> Zero &amp; negative</label>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: ER Diagram -->
+        <section id="tab-er" class="tab-panel">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Relational Integrity Map</h3>
+                <p class="muted small">Primary and foreign key relationships generated in topological parent-to-child order.</p>
+              </div>
+              <span class="badge">Referential Integrity Guaranteed</span>
+            </div>
+            <div id="erCanvas" class="er-canvas"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Live Mock REST API -->
+        <section id="tab-api" class="tab-panel">
+          <div class="api-grid">
+            <div class="card">
+              <div class="card-header">
+                <h3>Interactive Endpoint Explorer</h3>
+                <span class="badge badge-live">LIVE</span>
+              </div>
+
+              <div class="api-bar">
+                <select id="apiMethod" class="input input-sm method-select">
+                  <option value="GET">GET</option>
+                  <option value="POST">POST</option>
+                  <option value="DELETE">DELETE</option>
+                </select>
+                <select id="apiTable" class="input input-sm"></select>
+                <input id="apiRecordId" type="text" class="input input-sm mono" placeholder="ID (optional)" />
+                <button id="btnApiSend" class="btn btn-primary btn-sm">Send Request</button>
+              </div>
+
+              <div class="api-params">
+                <input id="apiSearch" type="text" class="input input-sm" placeholder="search=..." />
+                <input id="apiPage" type="number" class="input input-sm mono" value="1" min="1" placeholder="page" />
+                <input id="apiLimit" type="number" class="input input-sm mono" value="10" min="1" max="200" placeholder="limit" />
+                <label class="toggle-chip"><input id="apiExpand" type="checkbox" /> expand relations</label>
+              </div>
+
+              <div id="apiBodyWrap" class="hidden">
+                <label class="field">
+                  <span>JSON Payload</span>
+                  <textarea id="apiBody" class="input mono code-area" rows="5">{"status": "Completed"}</textarea>
+                </label>
+              </div>
+
+              <div class="curl-box">
+                <code id="curlPreview" class="mono">curl http://127.0.0.1:8000/api/mock/customers?page=1&limit=10</code>
+                <button id="btnCopyCurl" class="btn btn-ghost btn-xs">Copy</button>
+              </div>
+
+              <div class="response-header">
+                <span id="apiStatusBadge" class="badge">Ready</span>
+                <span id="apiLatencyText" class="muted small mono"></span>
+              </div>
+              <pre id="apiResponse" class="code-viewer mono">// Click "Send Request" to query the live mock REST API</pre>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Demo Network Simulation</h3>
+                <span class="badge">Optional</span>
+              </div>
+              <p class="muted small">Inject realistic latency or transient HTTP 503 failures to showcase frontend loading spinners, retries, and error states.</p>
+
+              <label class="field">
+                <span>Artificial Latency: <strong id="simLatencyLabel" class="mono">0 ms</strong></span>
+                <input id="simLatency" type="range" min="0" max="2500" step="50" value="0" />
+              </label>
+
+              <label class="field">
+                <span>Simulated Error Rate: <strong id="simErrorLabel" class="mono">0%</strong></span>
+                <input id="simErrorRate" type="range" min="0" max="50" step="5" value="0" />
+              </label>
+
+              <button id="btnApplySim" class="btn btn-secondary btn-block">Apply Simulation Settings</button>
+
+              <hr class="divider" />
+              <div class="panel-label">Quick Demo Reset</div>
+              <p class="muted small">Mutated records via POST/PUT/DELETE during a live walkthrough? Restore the exact initial deterministic seed in one click.</p>
+              <button id="btnResetDb2" class="btn btn-warning btn-block">↻ Wipe &amp; Re-seed Initial State</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: Export & DB Seeding -->
+        <section id="tab-export" class="tab-panel">
+          <div class="export-grid">
+            <div class="card">
+              <div class="card-header">
+                <h3>Download Synthetic Dataset</h3>
+                <span class="badge">4 Formats</span>
+              </div>
+              <label class="field">
+                <span>Export Scope</span>
+                <select id="exportTableSelect" class="input">
+                  <option value="">All Tables (relational bundle)</option>
+                </select>
+              </label>
+              <div class="export-buttons">
+                <button class="btn btn-secondary export-btn" data-format="csv">
+                  <span class="export-title">CSV / ZIP</span>
+                  <span class="export-sub">Universal spreadsheet &amp; BI import</span>
+                </button>
+                <button class="btn btn-secondary export-btn" data-format="json">
+                  <span class="export-title">JSON</span>
+                  <span class="export-sub">Metadata + structured records</span>
+                </button>
+                <button class="btn btn-secondary export-btn" data-format="xlsx">
+                  <span class="export-title">Excel (.xlsx)</span>
+                  <span class="export-sub">Multi-sheet styled workbook</span>
+                </button>
+              </div>
+
+              <hr class="divider" />
+              <div class="panel-label">SQL INSERT Script Generator</div>
+              <div class="row-actions">
+                <label class="inline-field">
+                  <span>Dialect</span>
+                  <select id="sqlDialect" class="input input-sm">
+                    <option value="postgresql">PostgreSQL</option>
+                    <option value="mysql">MySQL</option>
+                    <option value="sqlite">SQLite</option>
+                  </select>
+                </label>
+                <label class="inline-field">
+                  <span>Batch</span>
+                  <input id="sqlBatchSize" type="number" class="input input-sm mono" value="100" min="1" max="1000" />
+                </label>
+                <label class="toggle-chip"><input id="sqlCreateTable" type="checkbox" checked /> CREATE TABLE DDL</label>
+              </div>
+              <button class="btn btn-primary btn-block export-btn mt-12" data-format="sql">
+                ⬇ Download SQL INSERT Script
+              </button>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Direct Database Seeding</h3>
+                <span class="badge">SQLAlchemy</span>
+              </div>
+              <p class="muted small">Seed your staging database directly with referential integrity preserved. Connection strings are never saved or logged.</p>
+
+              <label class="field">
+                <span>Target Database</span>
+                <select id="seedTarget" class="input">
+                  <option value="builtin_sqlite">Built-in SQLite Demo DB (Zero Setup)</option>
+                  <option value="external">External Staging DB (PostgreSQL / MySQL)</option>
+                </select>
+              </label>
+
+              <label id="externalUrlField" class="field hidden">
+                <span>SQLAlchemy Connection URL</span>
+                <input id="externalDbUrl" type="password" class="input mono" placeholder="postgresql+psycopg2://user:pass@localhost:5432/demo_db" autocomplete="off" />
+                <small class="muted">Requires driver installed locally (<code>psycopg2-binary</code> or <code>pymysql</code>).</small>
+              </label>
+
+              <label class="toggle-row">
+                <input id="dropExistingToggle" type="checkbox" checked />
+                <span>Drop &amp; recreate existing tables before seeding</span>
+              </label>
+
+              <div class="action-stack mt-12">
+                <button id="btnSeedDbPanel" class="btn btn-primary btn-block">⚡ Seed Selected Database</button>
+                <button id="btnResetDbPanel" class="btn btn-warning btn-block">↻ One-Click Reset Built-in Demo DB</button>
+              </div>
+
+              <div id="dbStatusDetail" class="status-box mt-12 mono small"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Column Advanced Config Modal -->
+  <div id="colModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="colModalTitle">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="card-header">
+        <h3 id="colModalTitle">Configure Column Rules</h3>
+        <button id="btnCloseModal" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div id="colModalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btnCancelModal" class="btn btn-ghost">Cancel</button>
+        <button id="btnSaveModal" class="btn btn-primary">Save Rules</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
